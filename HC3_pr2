@@ -1,0 +1,123 @@
+import streamlit as st
+import fitz  # PyMuPDF
+import nltk
+import random
+
+from nltk.tokenize import sent_tokenize
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.pagesizes import letter
+
+nltk.download('punkt')
+
+
+# -------------------------------
+# Functions
+# -------------------------------
+def extract_text_from_pdf(file):
+    doc = fitz.open(stream=file.read(), filetype="pdf")
+    text = ""
+    for page in doc:
+        text += page.get_text()
+    return text
+
+
+def split_sentences(text):
+    return sent_tokenize(text)
+
+
+def score_text(sentence):
+    return random.random()
+
+
+def create_highlighted_pdf(sentences, scores, output_path):
+    doc = SimpleDocTemplate(output_path, pagesize=letter)
+    styles = getSampleStyleSheet()
+    content = []
+
+    for sent, score in zip(sentences, scores):
+        if score > 0.5:
+            color = "red"
+            label = "AI"
+        else:
+            color = "green"
+            label = "Human"
+
+        text = f'<font color="{color}">[{label} - {round(score*100,2)}%] {sent}</font>'
+        content.append(Paragraph(text, styles["Normal"]))
+        content.append(Spacer(1, 10))
+
+    doc.build(content)
+
+
+# -------------------------------
+# UI
+# -------------------------------
+st.set_page_config(page_title="AI Text Detector", layout="wide")
+
+st.title("🤖 AI vs Human Text Detector")
+st.write("Upload a PDF to analyze sentence-level predictions")
+
+uploaded_file = st.file_uploader("📄 Upload PDF", type="pdf")
+
+if uploaded_file:
+
+    st.success("✅ File uploaded!")
+
+    if st.button("🚀 Process PDF"):
+
+        progress = st.progress(0)
+        status = st.empty()
+
+        # Step 1: Extract text
+        status.text("Extracting text...")
+        text = extract_text_from_pdf(uploaded_file)
+        progress.progress(20)
+
+        # Step 2: Split
+        status.text("Splitting into sentences...")
+        sentences = split_sentences(text)
+        progress.progress(40)
+
+        # Step 3: Score
+        status.text("Scoring sentences...")
+        scores = [score_text(s) for s in sentences]
+        progress.progress(70)
+
+        # Step 4: Create PDF
+        status.text("Generating highlighted PDF...")
+        output_path = "output.pdf"
+        create_highlighted_pdf(sentences, scores, output_path)
+        progress.progress(100)
+
+        status.text("✅ Done!")
+
+        # -------------------------------
+        # Show Results on Screen
+        # -------------------------------
+        st.subheader("📊 Sentence Analysis")
+
+        for sent, score in zip(sentences, scores):
+            percentage = round(score * 100, 2)
+
+            if score > 0.5:
+                st.markdown(
+                    f"<span style='color:red'>🔴 AI ({percentage}%) → {sent}</span>",
+                    unsafe_allow_html=True
+                )
+            else:
+                st.markdown(
+                    f"<span style='color:green'>🟢 Human ({percentage}%) → {sent}</span>",
+                    unsafe_allow_html=True
+                )
+
+        # -------------------------------
+        # Download Button
+        # -------------------------------
+        with open(output_path, "rb") as f:
+            st.download_button(
+                label="📥 Download Highlighted PDF",
+                data=f,
+                file_name="highlighted_output.pdf",
+                mime="application/pdf"
+            )
